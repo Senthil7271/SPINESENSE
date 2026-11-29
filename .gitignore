@@ -1,0 +1,20 @@
+# Python
+.venv/
+spine_viewer/.venv/
+__pycache__/
+*.py[cod]
+*.log
+
+# Keep only the flashable .hex and .map in e2studio/Debug; ignore build intermediates
+e2studio/Debug/*
+!e2studio/Debug/sci_i2c_master_ek_ra6e2_ep.hex
+!e2studio/Debug/sci_i2c_master_ek_ra6e2_ep.map
+e2studio/Release/
+e2studio/.metadata/
+*.o
+*.d
+*.elf
+*.srec
+*.lst
+*.su
+*.cyclo

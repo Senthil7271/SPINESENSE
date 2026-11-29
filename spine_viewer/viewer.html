@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BGK-RA6E2 · 29-Joint 3D Spine Tracker</title>
+  <style>
+    :root {
+      --bg: #0b101b;
+      --panel: #131b2e;
+      --border: #23304d;
+      --text: #e6edf7;
+      --muted: #8ea0c0;
+      --accent: #38bdf8;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --bad: #ef4444;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      height: 100vh;
+      display: grid;
+      grid-template-columns: 1fr 370px;
+      overflow: hidden;
+    }
+    #canvas-wrap { position: relative; width: 100%; height: 100%; }
+    #hud-top {
+      position: absolute; top: 14px; left: 16px;
+      background: rgba(19, 27, 46, 0.85);
+      border: 1px solid var(--border);
+      border-radius: 10px; padding: 10px 14px;
+      backdrop-filter: blur(8px);
+      pointer-events: none;
+    }
+    #hud-top h1 { font-size: 15px; font-weight: 600; letter-spacing: 0.3px; }
+    #hud-top .sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    #sidebar {
+      background: var(--panel);
+      border-left: 1px solid var(--border);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      overflow-y: auto;
+    }
+    .card {
+      background: rgba(11, 16, 27, 0.65);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+    }
+    .card-title {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.9px;
+      color: var(--muted);
+      margin-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .badge {
+      font-size: 10px;
+      padding: 2px 6px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.14);
+      color: var(--accent);
+      font-weight: 600;
+    }
+    .badge.est { background: rgba(245, 158, 11, 0.14); color: var(--warn); }
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .metric {
+      background: rgba(19, 27, 46, 0.7);
+      border: 1px solid #1e2a44;
+      border-radius: 8px;
+      padding: 8px 10px;
+    }
+    .metric .label { font-size: 11px; color: var(--muted); }
+    .metric .val { font-size: 20px; font-weight: 700; margin-top: 2px; font-variant-numeric: tabular-nums; }
+    .sensor-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 6px 0;
+      border-bottom: 1px solid rgba(35, 48, 77, 0.5);
+      font-size: 12px;
+    }
+    .sensor-row:last-child { border-bottom: none; }
+    .dot {
+      display: inline-block; width: 8px; height: 8px;
+      border-radius: 50%; margin-right: 6px; background: var(--bad);
+    }
+    .dot.on { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
+    .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    button {
+      background: #1d4ed8;
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    button:hover { background: #2563eb; }
+    button.secondary { background: #1e293b; border: 1px solid var(--border); }
+    button.secondary:hover { background: #293548; }
+    .slider-row {
+      display: flex; align-items: center; gap: 10px; font-size: 12px; margin-top: 8px;
+    }
+    .slider-row input { flex: 1; }
+    .slouch-bar-bg {
+      width: 100%; height: 8px; border-radius: 999px;
+      background: #1e293b; overflow: hidden; margin-top: 8px;
+    }
+    .slouch-bar-fill {
+      height: 100%; width: 0%; background: var(--ok);
+      transition: width 0.1s linear, background 0.15s;
+    }
+    .badge.vibrating {
+      background: rgba(239, 68, 68, 0.22);
+      color: var(--bad);
+      animation: pulse 0.8s infinite alternate;
+    }
+    @keyframes pulse { from { opacity: 0.6; } to { opacity: 1.0; } }
+    .joints-list {
+      max-height: 170px;
+      overflow-y: auto;
+      font-size: 11px;
+      font-family: Consolas, monospace;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="canvas-wrap">
+    <div id="hud-top">
+      <h1>BGK-RA6E2 · 29-Joint 3D Spine Monitor</h1>
+      <div class="sub" id="conn-status">Connecting to ws://localhost:8765 ...</div>
+    </div>
+  </div>
+
+  <aside id="sidebar">
+    <div class="card">
+      <div class="card-title">Controls</div>
+      <div class="btn-row">
+        <button id="btn-cal">Calibrate Neutral</button>
+        <button id="btn-yaw" class="secondary">Reset Twist</button>
+      </div>
+      <div class="slider-row">
+        <span>Height: <strong id="height-val">1.75 m</strong></span>
+        <input id="height-slider" type="range" min="1.40" max="2.10" step="0.01" value="1.75" />
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">
+        <span>Posture Angles</span>
+        <span class="badge">Measured</span>
+      </div>
+      <div class="metrics-grid">
+        <div class="metric">
+          <div class="label">Flexion / Ext</div>
+          <div class="val" id="m-flex">0.0°</div>
+        </div>
+        <div class="metric">
+          <div class="label">Lateral Bend</div>
+          <div class="val" id="m-lat">0.0°</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">
+        <span>29-Joint Kinematics</span>
+        <span class="badge est">Estimated</span>
+      </div>
+      <div class="metrics-grid">
+        <div class="metric">
+          <div class="label">Twist (HPF 15s)</div>
+          <div class="val" id="m-twist">0.0°</div>
+        </div>
+        <div class="metric">
+          <div class="label">Max Deviation</div>
+          <div class="val" id="m-dev">0.00 cm</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">
+        <span>Slouch Alert · SG90 Servo D10 (P301)</span>
+        <span class="badge" id="haptic-badge">Idle (0°)</span>
+      </div>
+      <div class="metrics-grid">
+        <div class="metric">
+          <div class="label">Slouch Angle</div>
+          <div class="val" id="m-slouch-ang">0.0°</div>
+        </div>
+        <div class="metric">
+          <div class="label">Hold Timer (&gt;10s)</div>
+          <div class="val" id="m-slouch-time">0.0 s</div>
+        </div>
+      </div>
+      <div class="slouch-bar-bg"><div class="slouch-bar-fill" id="slouch-bar"></div></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">BGK-RA6E2 Sensors</div>
+      <div class="sensor-row">
+        <span><span class="dot" id="dot-0"></span>MPU1 · D15/D14 (L5)</span>
+        <span id="ang-0">--</span>
+      </div>
+      <div class="sensor-row">
+        <span><span class="dot" id="dot-1"></span>MPU2 · D0/D1 (T7)</span>
+        <span id="ang-1">--</span>
+      </div>
+      <div class="sensor-row">
+        <span><span class="dot" id="dot-2"></span>MPU3 · D12/D11 (C7)</span>
+        <span id="ang-2">--</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">
+        <span>29 Spine Joints (Coccyx → Occiput)</span>
+        <span class="badge" id="joint-badge">29</span>
+      </div>
+      <div class="joints-list" id="joints-list">Waiting for frames...</div>
+    </div>
+  </aside>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    const JOINT_COUNT = 29;
+    const ANCHORS = new Set([4, 14, 21]); // L5, T7, C7
+
+    const wrap = document.getElementById('canvas-wrap');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0b101b);
+
+    const camera = new THREE.PerspectiveCamera(45, wrap.clientWidth / wrap.clientHeight, 0.05, 50);
+    camera.position.set(0.85, 0.55, 1.05);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(wrap.clientWidth, wrap.clientHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    wrap.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.target.set(0, 0.36, 0);
+    controls.enableDamping = true;
+    controls.update();
+
+    scene.add(new THREE.AmbientLight(0xffffff, 0.65));
+    const dirLight = new THREE.DirectionalLight(0xffffff, 1.1);
+    dirLight.position.set(1.5, 2.5, 2.0);
+    scene.add(dirLight);
+
+    const grid = new THREE.GridHelper(1.2, 12, 0x2a3958, 0x172036);
+    scene.add(grid);
+
+    // 29 articulated vertebra groups (body cylinder + spinous process + joint sphere)
+    const vertebraMeshes = [];
+    const neutralMeshes = [];
+    const bodyGeo = new THREE.CylinderGeometry(0.022, 0.024, 0.016, 16);
+    const procGeo = new THREE.BoxGeometry(0.008, 0.010, 0.026);
+    const ghostGeo = new THREE.SphereGeometry(0.006, 8, 8);
+    const ghostMat = new THREE.MeshBasicMaterial({ color: 0x334155, transparent: true, opacity: 0.45 });
+
+    for (let i = 0; i < JOINT_COUNT; i++) {
+      const scale = 1.25 - 0.55 * (i / (JOINT_COUNT - 1));
+      const grp = new THREE.Group();
+
+      const mat = new THREE.MeshStandardMaterial({
+        color: ANCHORS.has(i) ? 0x38bdf8 : 0xe2e8f0,
+        roughness: 0.35,
+        metalness: 0.1,
+      });
+      const body = new THREE.Mesh(bodyGeo, mat);
+      body.scale.set(scale, 1.0, scale * 0.85);
+      grp.add(body);
+
+      const proc = new THREE.Mesh(procGeo, mat);
+      proc.position.set(0, 0, 0.020 * scale);
+      grp.add(proc);
+
+      grp.position.set(0, i * 0.025, 0);
+      scene.add(grp);
+      vertebraMeshes.push({ grp, mat });
+
+      const gMesh = new THREE.Mesh(ghostGeo, ghostMat);
+      gMesh.position.set(0, i * 0.025, 0);
+      scene.add(gMesh);
+      neutralMeshes.push(gMesh);
+    }
+
+    // Smooth spinal cord spline curve connecting all 29 joints
+    const curveMat = new THREE.LineBasicMaterial({ color: 0x38bdf8 });
+    const curveGeo = new THREE.BufferGeometry();
+    const spineLine = new THREE.Line(curveGeo, curveMat);
+    scene.add(spineLine);
+
+    function colorForDeviation(cm) {
+      const t = Math.min(1, cm / 10.0);
+      const c = new THREE.Color();
+      c.setHSL(0.36 * (1 - t), 0.85, 0.55); // green -> yellow -> red
+      return c;
+    }
+
+    const upVec = new THREE.Vector3(0, 1, 0);
+    let neutralInitialized = false;
+
+    function updateSpine(msg) {
+      const posCm = msg.positions_cm;
+      const devCm = msg.deviation_cm;
+      const names = msg.joint_names;
+      if (!posCm || posCm.length !== JOINT_COUNT) return;
+
+      const pts = posCm.map(p => new THREE.Vector3(p[0] / 100.0, p[1] / 100.0, p[2] / 100.0));
+      if (!neutralInitialized) {
+        pts.forEach((p, i) => neutralMeshes[i].position.copy(p));
+        neutralInitialized = true;
+      }
+
+      for (let i = 0; i < JOINT_COUNT; i++) {
+        const { grp, mat } = vertebraMeshes[i];
+        grp.position.copy(pts[i]);
+
+        const dir = new THREE.Vector3();
+        if (i < JOINT_COUNT - 1) dir.subVectors(pts[i + 1], pts[i]);
+        else dir.subVectors(pts[i], pts[i - 1]);
+        if (dir.lengthSq() > 1e-8) {
+          dir.normalize();
+          grp.quaternion.setFromUnitVectors(upVec, dir);
+        }
+
+        if (ANCHORS.has(i)) {
+          mat.color.setHex(0x38bdf8);
+        } else {
+          mat.color.copy(colorForDeviation(devCm[i] || 0));
+        }
+      }
+
+      const spline = new THREE.CatmullRomCurve3(pts);
+      spineLine.geometry.dispose();
+      spineLine.geometry = new THREE.BufferGeometry().setFromPoints(spline.getPoints(90));
+
+      // Metrics UI
+      document.getElementById('m-flex').textContent = `${msg.metrics.flexion_deg.toFixed(1)}°`;
+      document.getElementById('m-lat').textContent = `${msg.metrics.lateral_deg.toFixed(1)}°`;
+      document.getElementById('m-twist').textContent = `${msg.metrics.twist_deg.toFixed(1)}°`;
+      document.getElementById('m-dev').textContent = `${msg.max_deviation_cm.toFixed(2)} cm`;
+      document.getElementById('joint-badge').textContent = `${msg.joint_count}`;
+
+      msg.sensors.forEach((s, idx) => {
+        const dot = document.getElementById(`dot-${idx}`);
+        const ang = document.getElementById(`ang-${idx}`);
+        dot.classList.toggle('on', s.online);
+        const stateTag = s.still ? 'Still' : 'Move';
+        ang.textContent = s.online
+          ? `F ${s.flexion_deg.toFixed(1)}° / L ${s.lateral_deg.toFixed(1)}° · ${stateTag}`
+          : 'Offline';
+      });
+
+      if (msg.slouch) {
+        const s = msg.slouch;
+        document.getElementById('m-slouch-ang').textContent = `${s.angle_deg.toFixed(1)}°`;
+        document.getElementById('m-slouch-time').textContent = `${s.elapsed_s.toFixed(1)} s`;
+        const pct = Math.min(100, (s.elapsed_s / (s.hold_s || 10.0)) * 100);
+        const bar = document.getElementById('slouch-bar');
+        bar.style.width = `${pct.toFixed(1)}%`;
+        bar.style.background = s.haptic_active ? 'var(--bad)' : (s.slouching ? 'var(--warn)' : 'var(--ok)');
+        const hBadge = document.getElementById('haptic-badge');
+        hBadge.classList.toggle('vibrating', !!s.haptic_active);
+        hBadge.textContent = s.haptic_active
+          ? 'SERVO SWEEP (D10)'
+          : (s.slouching ? `Slouching ${s.elapsed_s.toFixed(1)}s` : 'Idle (0°)');
+      }
+
+      const listEl = document.getElementById('joints-list');
+      listEl.innerHTML = names.map((n, i) => {
+        const p = posCm[i];
+        const mark = ANCHORS.has(i) ? ' ★' : '';
+        return `${String(i + 1).padStart(2, '0')} ${n.padEnd(7)} (${p[0].toFixed(1)}, ${p[1].toFixed(1)}, ${p[2].toFixed(1)}) cm | Δ${devCm[i].toFixed(1)}cm${mark}`;
+      }).join('<br/>');
+    }
+
+    let ws;
+    function connectWs() {
+      const statusEl = document.getElementById('conn-status');
+      ws = new WebSocket('ws://localhost:8765');
+      ws.onopen = () => { statusEl.textContent = 'Connected · Live 29-joint stream'; };
+      ws.onmessage = (ev) => {
+        const msg = JSON.parse(ev.data);
+        if (msg.mode) {
+          statusEl.textContent = `${msg.mode} · t=${msg.t_s?.toFixed(1) ?? 0}s · ${msg.calibrated ? 'Calibrated' : 'Uncalibrated'}`;
+        }
+        updateSpine(msg);
+      };
+      ws.onclose = () => {
+        statusEl.textContent = 'Disconnected · retrying in 1.5s...';
+        setTimeout(connectWs, 1500);
+      };
+    }
+    connectWs();
+
+    document.getElementById('btn-cal').onclick = () => {
+      neutralInitialized = false;
+      ws?.readyState === 1 && ws.send(JSON.stringify({ cmd: 'calibrate' }));
+    };
+    document.getElementById('btn-yaw').onclick = () => {
+      ws?.readyState === 1 && ws.send(JSON.stringify({ cmd: 'reset_yaw' }));
+    };
+    const hSlider = document.getElementById('height-slider');
+    const hVal = document.getElementById('height-val');
+    hSlider.oninput = () => {
+      hVal.textContent = `${Number(hSlider.value).toFixed(2)} m`;
+      ws?.readyState === 1 && ws.send(JSON.stringify({ cmd: 'height', value: Number(hSlider.value) }));
+    };
+
+    window.addEventListener('resize', () => {
+      camera.aspect = wrap.clientWidth / wrap.clientHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(wrap.clientWidth, wrap.clientHeight);
+    });
+
+    function animate() {
+      requestAnimationFrame(animate);
+      controls.update();
+      renderer.render(scene, camera);
+    }
+    animate();
+  </script>
+</body>
+</html>
