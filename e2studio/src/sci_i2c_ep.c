@@ -225,6 +225,7 @@ static fsp_err_t sci_i2c_wait_event(const mpu6050_dev_t * p_dev, const i2c_maste
     {
         if (I2C_MASTER_EVENT_ABORTED == *(p_dev->p_event))
         {
+            (void)sci_i2c_recover_bus(p_dev->p_i2c);
             return FSP_ERR_ABORTED;
         }
 
@@ -283,6 +284,19 @@ static fsp_err_t sensor_select_bus(uint8_t idx)
         }
 
         R_BSP_SoftwareDelay(BUS_SWITCH_SETTLE_US, BSP_DELAY_UNITS_MICROSECONDS);
+    }
+    else
+    {
+        err = R_IOPORT_PinCfg(&g_ioport_ctrl, p_dev->scl_pin, SCI9_I2C_PIN_CFG);
+        if (FSP_SUCCESS != err)
+        {
+            return err;
+        }
+        err = R_IOPORT_PinCfg(&g_ioport_ctrl, p_dev->sda_pin, SCI9_I2C_PIN_CFG);
+        if (FSP_SUCCESS != err)
+        {
+            return err;
+        }
     }
 
     return p_dev->p_i2c->p_api->slaveAddressSet(p_dev->p_i2c->p_ctrl, p_dev->i2c_addr, I2C_MASTER_ADDR_MODE_7BIT);
@@ -536,6 +550,12 @@ static fsp_err_t sensor_configure_mpu(uint8_t idx, bool verbose)
     err = sensor_read_reg(p_dev, MPU6050_REG_INT_STATUS, &dummy);
     if (FSP_SUCCESS != err)
     {
+        if (verbose)
+        {
+            APP_PRINT("[%s @ %s] Config step failed (err=0x%x)\r\n",
+                      p_dev->p_name, p_dev->p_pins_label, err);
+            APP_PRINT_WAIT;
+        }
         return err;
     }
     FSP_PARAMETER_NOT_USED(dummy);
@@ -1106,12 +1126,21 @@ void sci_i2c_entry(void)
         retry_ticks++;
         if (retry_ticks >= OFFLINE_RETRY_TICKS)
         {
+            static uint8_t s_diag_div = 0U;
+            bool           verbose_retry = false;
+
             retry_ticks = 0U;
+            s_diag_div++;
+            if (s_diag_div >= 10U)
+            {
+                s_diag_div    = 0U;
+                verbose_retry = true;
+            }
             for (uint8_t idx = 0U; idx < MPU_SENSOR_COUNT; idx++)
             {
                 if (!g_sensors[idx].online)
                 {
-                    (void)sensor_configure_mpu(idx, false);
+                    (void)sensor_configure_mpu(idx, verbose_retry);
                 }
             }
         }

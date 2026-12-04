@@ -23,6 +23,8 @@
 #define MPU_SENSOR_COUNT            (3U)
 #define SCI0_I2C_PIN_CFG            ((uint32_t) IOPORT_CFG_DRIVE_MID | (uint32_t) IOPORT_CFG_NMOS_ENABLE | \
                                      (uint32_t) IOPORT_CFG_PERIPHERAL_PIN | (uint32_t) IOPORT_PERIPHERAL_SCI0_2_4_6_8)
+#define SCI9_I2C_PIN_CFG            ((uint32_t) IOPORT_CFG_DRIVE_MID | (uint32_t) IOPORT_CFG_NMOS_ENABLE | \
+                                     (uint32_t) IOPORT_CFG_PERIPHERAL_PIN | (uint32_t) IOPORT_PERIPHERAL_SCI1_3_5_7_9)
 #define SCI0_IDLE_PIN_CFG           ((uint32_t) IOPORT_CFG_PORT_DIRECTION_INPUT)
 #define BUS_SWITCH_SETTLE_US        (20U)
 
@@ -75,7 +77,7 @@
 #define GYRO_Z_OFFSET               (12U)
 
 /* Timing constants */
-#define SENSOR_POWERUP_DELAY_MS     (50U)
+#define SENSOR_POWERUP_DELAY_MS     (150U)
 #define SENSOR_RESET_DELAY_MS       (100U)
 #define STREAM_LOOP_DELAY_MS        (20U)    /* 50 Hz spine telemetry & servo loop */
 #define SERVO_PERIOD_US             (20000U) /* 50 Hz SG90 servo PWM period */

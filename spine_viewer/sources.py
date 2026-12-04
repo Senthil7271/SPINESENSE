@@ -188,6 +188,10 @@ class RttSource:
                         parsed = parse_spine_line(line)
                         if parsed is not None:
                             yield parsed
+                        else:
+                            msg = line.strip()
+                            if msg.startswith("[") or msg.startswith("SPINE_STREAM_START"):
+                                print(f"[MCU] {msg}")
                 else:
                     time.sleep(0.005)
         finally:
@@ -231,6 +235,10 @@ class RttSource:
                     parsed = parse_spine_line(line)
                     if parsed is not None:
                         yield parsed
+                    else:
+                        msg = line.strip()
+                        if msg.startswith("[") or msg.startswith("SPINE_STREAM_START"):
+                            print(f"[MCU] {msg}")
         finally:
             self.close()
 
