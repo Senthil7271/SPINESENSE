@@ -16,8 +16,8 @@ All 3 MPU modules can leave **`AD0` → `GND` (or unconnected, `0x68`)**.
 | **MPU1** | Lower Lumbar (`L5`) | `SDA` | **Pin 31** | **`D14`** | `P101` (`SDA0`) |
 | **MPU2** | Mid Thoracic (`T7`) | `SCL` | **Pin 15** | **`D0`** | `P410` (`SCL0`) |
 | **MPU2** | Mid Thoracic (`T7`) | `SDA` | **Pin 16** | **`D1`** | `P411` (`SDA0`) |
-| **MPU3** | Upper Cervical (`C7`) | `SCL` | **Pin 27** | **`D12`** | `P110` (`SCL9`) |
-| **MPU3** | Upper Cervical (`C7`) | `SDA` | **Pin 26** | **`D11`** | `P109` (`SDA9`) |
+| **MPU3** | Upper Cervical (`C7`) | `SCL` | **Pin 17** | **`D2`** | `P105` (`SW-I2C`) |
+| **MPU3** | Upper Cervical (`C7`) | `SDA` | **Pin 18** | **`D3`** | `P408` (`SW-I2C`) |
 | **SG90 Servo** | Slouch Alert Motor | **Orange / Yellow** *(PWM)* | **Pin 25** | **`D10`** | `P301` (`50 Hz PWM`) |
 
 ### 2. Power & Ground Connections (Left Power Header & Right Header)

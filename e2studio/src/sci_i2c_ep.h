@@ -18,7 +18,7 @@
 /* Triple-sensor configuration:
  *   MPU1: P100 (D15 SCL0) / P101 (D14 SDA0) - SCI0
  *   MPU2: P410 (D0  SCL0) / P411 (D1  SDA0) - SCI0
- *   MPU3: P110 (D12 SCL9) / P109 (D11 SDA9) - SCI9
+ *   MPU3: P105 (D2  SCL ) / P408 (D3  SDA ) - Software open-drain I2C
  */
 #define MPU_SENSOR_COUNT            (3U)
 #define SCI0_I2C_PIN_CFG            ((uint32_t) IOPORT_CFG_DRIVE_MID | (uint32_t) IOPORT_CFG_NMOS_ENABLE | \
@@ -26,6 +26,9 @@
 #define SCI9_I2C_PIN_CFG            ((uint32_t) IOPORT_CFG_DRIVE_MID | (uint32_t) IOPORT_CFG_NMOS_ENABLE | \
                                      (uint32_t) IOPORT_CFG_PERIPHERAL_PIN | (uint32_t) IOPORT_PERIPHERAL_SCI1_3_5_7_9)
 #define SCI0_IDLE_PIN_CFG           ((uint32_t) IOPORT_CFG_PORT_DIRECTION_INPUT)
+#define SW_I2C_PIN_HIGH_CFG         ((uint32_t) IOPORT_CFG_PORT_DIRECTION_INPUT)
+#define SW_I2C_PIN_LOW_CFG          ((uint32_t) IOPORT_CFG_PORT_DIRECTION_OUTPUT | (uint32_t) IOPORT_CFG_PORT_OUTPUT_LOW)
+#define SW_I2C_HALF_BIT_US          (3U)
 #define BUS_SWITCH_SETTLE_US        (20U)
 
 /* MPU-6050 7-bit I2C addresses */
@@ -140,6 +143,7 @@ typedef struct st_mpu6050_dev
     const i2c_master_instance_t    * p_i2c;
     volatile i2c_master_event_t    * p_event;
     bool                             needs_pinmux;
+    bool                             use_sw_i2c;
     bsp_io_port_pin_t                scl_pin;
     bsp_io_port_pin_t                sda_pin;
     uint8_t                          i2c_addr;
