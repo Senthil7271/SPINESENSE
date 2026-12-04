@@ -42,7 +42,7 @@
                         "\r\nwith three independent MPU-6050 6-axis IMUs:"\
                         "\r\n  - MPU1 on Arduino D15 (P100=SCL0) / D14 (P101=SDA0) [SCI0]"\
                         "\r\n  - MPU2 on Arduino D0  (P410=SCL0) / D1  (P411=SDA0) [SCI0]"\
-                        "\r\n  - MPU3 on Arduino D2  (P105=SCL ) / D3  (P408=SDA ) [SW-I2C]"\
+                        "\r\n  - MPU3 on Arduino D12 (P110=SCL9) / D11 (P109=SDA9) [SCI9]"\
                         "\r\nEach sensor is initialized and sampled independently and displayed on RTT Viewer.\r\n\r\n"
 
 #define SEGGER_INDEX            (0U)

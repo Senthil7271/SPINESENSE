@@ -53,7 +53,6 @@ static mpu6050_dev_t g_sensors[MPU_SENSOR_COUNT] =
         .p_i2c        = &g_sci_i2c_master,
         .p_event      = &g_sci0_i2c_event,
         .needs_pinmux = true,
-        .use_sw_i2c   = false,
         .scl_pin      = BSP_IO_PORT_01_PIN_00,
         .sda_pin      = BSP_IO_PORT_01_PIN_01,
         .i2c_addr     = MPU6050_I2C_ADDR_AD0_LOW,
@@ -71,7 +70,6 @@ static mpu6050_dev_t g_sensors[MPU_SENSOR_COUNT] =
         .p_i2c        = &g_sci_i2c_master,
         .p_event      = &g_sci0_i2c_event,
         .needs_pinmux = true,
-        .use_sw_i2c   = false,
         .scl_pin      = BSP_IO_PORT_04_PIN_10,
         .sda_pin      = BSP_IO_PORT_04_PIN_11,
         .i2c_addr     = MPU6050_I2C_ADDR_AD0_LOW,
@@ -85,13 +83,12 @@ static mpu6050_dev_t g_sensors[MPU_SENSOR_COUNT] =
     },
     {
         .p_name       = "MPU3",
-        .p_pins_label = "D2/D3   (P105/P408, SW-I2C)",
-        .p_i2c        = NULL,
-        .p_event      = NULL,
+        .p_pins_label = "D12/D11 (P110/P109, SCI9)",
+        .p_i2c        = &g_sci9_i2c_master,
+        .p_event      = &g_sci9_i2c_event,
         .needs_pinmux = false,
-        .use_sw_i2c   = true,
-        .scl_pin      = BSP_IO_PORT_01_PIN_05,
-        .sda_pin      = BSP_IO_PORT_04_PIN_08,
+        .scl_pin      = BSP_IO_PORT_01_PIN_10,
+        .sda_pin      = BSP_IO_PORT_01_PIN_09,
         .i2c_addr     = MPU6050_I2C_ADDR_AD0_LOW,
         .who_am_i     = RESET_VALUE,
         .online       = false,
@@ -108,16 +105,6 @@ static fsp_err_t sci_i2c_open_bus(const i2c_master_instance_t * p_i2c);
 static fsp_err_t sci_i2c_recover_bus(const i2c_master_instance_t * p_i2c);
 static fsp_err_t sci_i2c_wait_event(const mpu6050_dev_t * p_dev, const i2c_master_event_t event);
 static fsp_err_t sensor_select_bus(uint8_t idx);
-static void sw_i2c_scl(const mpu6050_dev_t * p_dev, bool high);
-static void sw_i2c_sda(const mpu6050_dev_t * p_dev, bool high);
-static bool sw_i2c_read_sda(const mpu6050_dev_t * p_dev);
-static void sw_i2c_start(const mpu6050_dev_t * p_dev);
-static void sw_i2c_stop(const mpu6050_dev_t * p_dev);
-static void sw_i2c_bus_clear(const mpu6050_dev_t * p_dev);
-static bool sw_i2c_write_byte(const mpu6050_dev_t * p_dev, uint8_t byte);
-static uint8_t sw_i2c_read_byte(const mpu6050_dev_t * p_dev, bool send_ack);
-static fsp_err_t sw_i2c_write_reg(const mpu6050_dev_t * p_dev, uint8_t addr, uint8_t value);
-static fsp_err_t sw_i2c_read_bytes(const mpu6050_dev_t * p_dev, uint8_t addr, uint8_t * p_data, uint32_t length);
 static fsp_err_t sensor_init_hardware(void);
 static fsp_err_t sensor_write_reg(const mpu6050_dev_t * p_dev, uint8_t addr, uint8_t value);
 static fsp_err_t sensor_read_bytes(const mpu6050_dev_t * p_dev, uint8_t addr, uint8_t * p_data, uint32_t length);
@@ -265,16 +252,6 @@ static fsp_err_t sensor_select_bus(uint8_t idx)
     fsp_err_t             err   = FSP_SUCCESS;
     const mpu6050_dev_t * p_dev = &g_sensors[idx];
 
-    if (p_dev->use_sw_i2c)
-    {
-        err = R_IOPORT_PinCfg(&g_ioport_ctrl, p_dev->scl_pin, SW_I2C_PIN_HIGH_CFG);
-        if (FSP_SUCCESS != err)
-        {
-            return err;
-        }
-        return R_IOPORT_PinCfg(&g_ioport_ctrl, p_dev->sda_pin, SW_I2C_PIN_HIGH_CFG);
-    }
-
     if (p_dev->needs_pinmux)
     {
         /* Isolate all other SCI0-shared buses in high-Z input mode before connecting target pins */
@@ -356,169 +333,8 @@ static fsp_err_t sensor_init_hardware(void)
     return err;
 }
 
-static void sw_i2c_scl(const mpu6050_dev_t * p_dev, bool high)
-{
-    if (high)
-    {
-        (void)R_IOPORT_PinCfg(&g_ioport_ctrl, p_dev->scl_pin, SW_I2C_PIN_HIGH_CFG);
-        for (uint16_t w = 0U; w < 200U; w++)
-        {
-            bsp_io_level_t lvl = BSP_IO_LEVEL_HIGH;
-            (void)R_IOPORT_PinRead(&g_ioport_ctrl, p_dev->scl_pin, &lvl);
-            if (BSP_IO_LEVEL_HIGH == lvl)
-            {
-                break;
-            }
-            dwt_delay_us(5U);
-        }
-    }
-    else
-    {
-        (void)R_IOPORT_PinCfg(&g_ioport_ctrl, p_dev->scl_pin, SW_I2C_PIN_LOW_CFG);
-    }
-}
-
-static void sw_i2c_sda(const mpu6050_dev_t * p_dev, bool high)
-{
-    (void)R_IOPORT_PinCfg(&g_ioport_ctrl, p_dev->sda_pin, high ? SW_I2C_PIN_HIGH_CFG : SW_I2C_PIN_LOW_CFG);
-}
-
-static bool sw_i2c_read_sda(const mpu6050_dev_t * p_dev)
-{
-    bsp_io_level_t lvl = BSP_IO_LEVEL_HIGH;
-    (void)R_IOPORT_PinRead(&g_ioport_ctrl, p_dev->sda_pin, &lvl);
-    return (BSP_IO_LEVEL_HIGH == lvl);
-}
-
-static void sw_i2c_start(const mpu6050_dev_t * p_dev)
-{
-    sw_i2c_sda(p_dev, true);
-    sw_i2c_scl(p_dev, true);
-    dwt_delay_us(SW_I2C_HALF_BIT_US);
-    sw_i2c_sda(p_dev, false);
-    dwt_delay_us(SW_I2C_HALF_BIT_US);
-    sw_i2c_scl(p_dev, false);
-    dwt_delay_us(SW_I2C_HALF_BIT_US);
-}
-
-static void sw_i2c_stop(const mpu6050_dev_t * p_dev)
-{
-    sw_i2c_sda(p_dev, false);
-    dwt_delay_us(SW_I2C_HALF_BIT_US);
-    sw_i2c_scl(p_dev, true);
-    dwt_delay_us(SW_I2C_HALF_BIT_US);
-    sw_i2c_sda(p_dev, true);
-    dwt_delay_us(SW_I2C_HALF_BIT_US);
-}
-
-static void sw_i2c_bus_clear(const mpu6050_dev_t * p_dev)
-{
-    sw_i2c_sda(p_dev, true);
-    for (uint8_t k = 0U; k < 9U; k++)
-    {
-        sw_i2c_scl(p_dev, true);
-        dwt_delay_us(SW_I2C_HALF_BIT_US);
-        sw_i2c_scl(p_dev, false);
-        dwt_delay_us(SW_I2C_HALF_BIT_US);
-    }
-    sw_i2c_stop(p_dev);
-}
-
-static bool sw_i2c_write_byte(const mpu6050_dev_t * p_dev, uint8_t byte)
-{
-    for (uint8_t bit = 0U; bit < 8U; bit++)
-    {
-        sw_i2c_sda(p_dev, (0U != (byte & 0x80U)));
-        dwt_delay_us(SW_I2C_HALF_BIT_US);
-        sw_i2c_scl(p_dev, true);
-        dwt_delay_us(SW_I2C_HALF_BIT_US);
-        sw_i2c_scl(p_dev, false);
-        byte = (uint8_t)(byte << 1U);
-    }
-    sw_i2c_sda(p_dev, true);
-    dwt_delay_us(SW_I2C_HALF_BIT_US);
-    sw_i2c_scl(p_dev, true);
-    dwt_delay_us(SW_I2C_HALF_BIT_US);
-    bool ack = !sw_i2c_read_sda(p_dev);
-    sw_i2c_scl(p_dev, false);
-    dwt_delay_us(SW_I2C_HALF_BIT_US);
-    return ack;
-}
-
-static uint8_t sw_i2c_read_byte(const mpu6050_dev_t * p_dev, bool send_ack)
-{
-    uint8_t val = 0U;
-
-    sw_i2c_sda(p_dev, true);
-    for (uint8_t bit = 0U; bit < 8U; bit++)
-    {
-        val = (uint8_t)(val << 1U);
-        dwt_delay_us(SW_I2C_HALF_BIT_US);
-        sw_i2c_scl(p_dev, true);
-        dwt_delay_us(SW_I2C_HALF_BIT_US);
-        if (sw_i2c_read_sda(p_dev))
-        {
-            val |= 1U;
-        }
-        sw_i2c_scl(p_dev, false);
-    }
-
-    sw_i2c_sda(p_dev, !send_ack);
-    dwt_delay_us(SW_I2C_HALF_BIT_US);
-    sw_i2c_scl(p_dev, true);
-    dwt_delay_us(SW_I2C_HALF_BIT_US);
-    sw_i2c_scl(p_dev, false);
-    sw_i2c_sda(p_dev, true);
-    dwt_delay_us(SW_I2C_HALF_BIT_US);
-    return val;
-}
-
-static fsp_err_t sw_i2c_write_reg(const mpu6050_dev_t * p_dev, uint8_t addr, uint8_t value)
-{
-    uint8_t addr_w = (uint8_t)(p_dev->i2c_addr << 1U);
-
-    sw_i2c_start(p_dev);
-    if (!sw_i2c_write_byte(p_dev, addr_w) ||
-        !sw_i2c_write_byte(p_dev, addr)   ||
-        !sw_i2c_write_byte(p_dev, value))
-    {
-        sw_i2c_stop(p_dev);
-        return FSP_ERR_ABORTED;
-    }
-    sw_i2c_stop(p_dev);
-    return FSP_SUCCESS;
-}
-
-static fsp_err_t sw_i2c_read_bytes(const mpu6050_dev_t * p_dev, uint8_t addr, uint8_t * p_data, uint32_t length)
-{
-    uint8_t addr_w = (uint8_t)(p_dev->i2c_addr << 1U);
-    uint8_t addr_r = (uint8_t)(addr_w | 1U);
-
-    sw_i2c_start(p_dev);
-    if (!sw_i2c_write_byte(p_dev, addr_w) ||
-        !sw_i2c_write_byte(p_dev, addr))
-    {
-        sw_i2c_stop(p_dev);
-        return FSP_ERR_ABORTED;
-    }
-
-    sw_i2c_start(p_dev);
-    if (!sw_i2c_write_byte(p_dev, addr_r))
-    {
-        sw_i2c_stop(p_dev);
-        return FSP_ERR_ABORTED;
-    }
-
-    for (uint32_t i = 0U; i < length; i++)
-    {
-        p_data[i] = sw_i2c_read_byte(p_dev, (i + 1U) < length);
-    }
-    sw_i2c_stop(p_dev);
-    return FSP_SUCCESS;
-}
-
 /*******************************************************************************************************************//**
- *  @brief       Write a single byte to an MPU-6050 register via its SCI I2C or GPIO SW-I2C bus
+ *  @brief       Write a single byte to an MPU-6050 register via its SCI I2C bus
  *  @param[in]   p_dev          Sensor descriptor
  *  @param[in]   addr           register address
  *  @param[in]   value          value to write to register
@@ -526,11 +342,6 @@ static fsp_err_t sw_i2c_read_bytes(const mpu6050_dev_t * p_dev, uint8_t addr, ui
  **********************************************************************************************************************/
 static fsp_err_t sensor_write_reg(const mpu6050_dev_t * p_dev, uint8_t addr, uint8_t value)
 {
-    if (p_dev->use_sw_i2c)
-    {
-        return sw_i2c_write_reg(p_dev, addr, value);
-    }
-
     fsp_err_t err                   = FSP_SUCCESS;
     uint8_t   i2c_buf[I2C_TWO_BYTE] = {addr, value};
 
@@ -546,7 +357,7 @@ static fsp_err_t sensor_write_reg(const mpu6050_dev_t * p_dev, uint8_t addr, uin
 }
 
 /*******************************************************************************************************************//**
- *  @brief       Read one or more consecutive bytes from MPU-6050 registers via its SCI I2C or GPIO SW-I2C bus
+ *  @brief       Read one or more consecutive bytes from MPU-6050 registers via its SCI I2C bus
  *  @param[in]   p_dev          Sensor descriptor
  *  @param[in]   addr           starting register address
  *  @param[out]  p_data         buffer to store read bytes
@@ -555,11 +366,6 @@ static fsp_err_t sensor_write_reg(const mpu6050_dev_t * p_dev, uint8_t addr, uin
  **********************************************************************************************************************/
 static fsp_err_t sensor_read_bytes(const mpu6050_dev_t * p_dev, uint8_t addr, uint8_t * p_data, uint32_t length)
 {
-    if (p_dev->use_sw_i2c)
-    {
-        return sw_i2c_read_bytes(p_dev, addr, p_data, length);
-    }
-
     fsp_err_t err      = FSP_SUCCESS;
     uint8_t   reg_addr = addr;
 
@@ -655,11 +461,6 @@ static fsp_err_t sensor_configure_mpu(uint8_t idx, bool verbose)
         return err;
     }
 
-    if (p_dev->use_sw_i2c)
-    {
-        sw_i2c_bus_clear(p_dev);
-    }
-
     err = sensor_read_reg(p_dev, MPU6050_REG_WHO_AM_I, &sensor_id);
     if (FSP_SUCCESS != err)
     {
@@ -667,12 +468,7 @@ static fsp_err_t sensor_configure_mpu(uint8_t idx, bool verbose)
         err = sensor_select_bus(idx);
         if (FSP_SUCCESS == err)
         {
-            if (p_dev->use_sw_i2c)
-    {
-        sw_i2c_bus_clear(p_dev);
-    }
-
-    err = sensor_read_reg(p_dev, MPU6050_REG_WHO_AM_I, &sensor_id);
+            err = sensor_read_reg(p_dev, MPU6050_REG_WHO_AM_I, &sensor_id);
         }
         if (FSP_SUCCESS != err)
         {
@@ -797,14 +593,7 @@ static fsp_err_t sensor_poll_and_read(uint8_t idx, bool * p_updated)
     err = sensor_read_reg(p_dev, MPU6050_REG_INT_STATUS, &int_status);
     if (FSP_SUCCESS != err)
     {
-        if (p_dev->use_sw_i2c)
-        {
-            sw_i2c_bus_clear(p_dev);
-        }
-        else
-        {
-            (void)sci_i2c_recover_bus(p_dev->p_i2c);
-        }
+        (void)sci_i2c_recover_bus(p_dev->p_i2c);
         p_dev->err_count++;
         if (p_dev->err_count >= SENSOR_MAX_CONSEC_ERRS)
         {
@@ -825,14 +614,7 @@ static fsp_err_t sensor_poll_and_read(uint8_t idx, bool * p_updated)
     err = sensor_read_bytes(p_dev, MPU6050_REG_ACCEL_XOUT_H, raw_data, I2C_DATA_BYTE);
     if (FSP_SUCCESS != err)
     {
-        if (p_dev->use_sw_i2c)
-        {
-            sw_i2c_bus_clear(p_dev);
-        }
-        else
-        {
-            (void)sci_i2c_recover_bus(p_dev->p_i2c);
-        }
+        (void)sci_i2c_recover_bus(p_dev->p_i2c);
         p_dev->err_count++;
         if (p_dev->err_count >= SENSOR_MAX_CONSEC_ERRS)
         {
