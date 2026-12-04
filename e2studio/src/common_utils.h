@@ -38,12 +38,13 @@
                         "\r\nRefer to readme.txt file for more details on Example Project and" \
                         "\r\nFSP User's Manual for more information about "MODULE_NAME" driver\r\n"
 
-#define EP_INFO         "\r\nThe Example Project demonstrates the SCI I2C driver on Renesas BGK-RA6E2"\
-                        "\r\nwith three independent MPU-6050 6-axis IMUs:"\
-                        "\r\n  - MPU1 on Arduino D15 (P100=SCL0) / D14 (P101=SDA0) [SCI0]"\
-                        "\r\n  - MPU2 on Arduino D0  (P410=SCL0) / D1  (P411=SDA0) [SCI0]"\
+#define EP_INFO         "\r\nThe Example Project demonstrates SpineSense on Renesas BGK-RA6E2"\
+                        "\r\nwith three independent MPU-6050/6500 IMUs + DA14531 BLE (moto123) on PMOD2:"\
+                        "\r\n  - MPU1 on Arduino D15 (P100=SCL)  / D14 (P101=SDA)  [SW-I2C]"\
+                        "\r\n  - MPU2 on Arduino D2  (P105=SCL)  / D3  (P408=SDA)  [SW-I2C]"\
                         "\r\n  - MPU3 on Arduino D12 (P110=SCL9) / D11 (P109=SDA9) [SCI9]"\
-                        "\r\nEach sensor is initialized and sampled independently and displayed on RTT Viewer.\r\n\r\n"
+                        "\r\n  - DA14531 BLE on PMOD2 (P411=TXD0, P410=RXD0)     [SCI0 UART]"\
+                        "\r\nEach sensor is initialized and sampled independently and streamed over RTT + BLE.\r\n\r\n"
 
 #define SEGGER_INDEX            (0U)
 

@@ -15,18 +15,33 @@
 #include <stdint.h>
 #include "hal_data.h"
 
-/* Triple-sensor configuration:
- *   MPU1: P100 (D15 SCL0) / P101 (D14 SDA0) - SCI0
- *   MPU2: P410 (D0  SCL0) / P411 (D1  SDA0) - SCI0
- *   MPU3: P110 (D12 SCL9) / P109 (D11 SDA9) - SCI9
+/* Triple-sensor + PMOD2 DA14531 BLE + SG90 Servo configuration:
+ *   MPU1:    P100 (D15 SCL)  / P101 (D14 SDA)  - GPIO open-drain SW-I2C
+ *   MPU2:    P105 (D2  SCL)  / P408 (D3  SDA)  - GPIO open-drain SW-I2C (freed D0/D1 for PMOD2)
+ *   MPU3:    P110 (D12 SCL9) / P109 (D11 SDA9) - Hardware SCI9 I2C
+ *   DA14531: P411 (PMOD2-2 TXD0) / P410 (PMOD2-3 RXD0) - Hardware SCI0 UART (57600/115200 auto)
+ *   SG90:    P301 (D10 PWM)
  */
 #define MPU_SENSOR_COUNT            (3U)
-#define SCI0_I2C_PIN_CFG            ((uint32_t) IOPORT_CFG_DRIVE_MID | (uint32_t) IOPORT_CFG_NMOS_ENABLE | \
-                                     (uint32_t) IOPORT_CFG_PERIPHERAL_PIN | (uint32_t) IOPORT_PERIPHERAL_SCI0_2_4_6_8)
 #define SCI9_I2C_PIN_CFG            ((uint32_t) IOPORT_CFG_DRIVE_MID | (uint32_t) IOPORT_CFG_NMOS_ENABLE | \
                                      (uint32_t) IOPORT_CFG_PERIPHERAL_PIN | (uint32_t) IOPORT_PERIPHERAL_SCI1_3_5_7_9)
-#define SCI0_IDLE_PIN_CFG           ((uint32_t) IOPORT_CFG_PORT_DIRECTION_INPUT)
+#define SW_I2C_PIN_HIGH_CFG         ((uint32_t) IOPORT_CFG_PULLUP_ENABLE | (uint32_t) IOPORT_CFG_PORT_DIRECTION_INPUT)
+#define SW_I2C_PIN_LOW_CFG          ((uint32_t) IOPORT_CFG_PORT_DIRECTION_OUTPUT | (uint32_t) IOPORT_CFG_PORT_OUTPUT_LOW)
+#define SW_I2C_HALF_BIT_US          (5U)
 #define BUS_SWITCH_SETTLE_US        (20U)
+
+/* DA14531 BLE UART configuration on PMOD2 (SCI0) */
+#define BLE_UART_TX_PIN             (BSP_IO_PORT_04_PIN_11) /* PMOD2 Pin 2 (TXD0 -> DA14531 RX) */
+#define BLE_UART_RX_PIN             (BSP_IO_PORT_04_PIN_10) /* PMOD2 Pin 3 (RXD0 <- DA14531 TX) */
+#define BLE_UART_RTS_PIN            (BSP_IO_PORT_01_PIN_02) /* PMOD2 Pin 4 (Host RTS -> DA14531 CTS) */
+#define BLE_UART_CTS_PIN            (BSP_IO_PORT_01_PIN_03) /* PMOD2 Pin 1 (Host CTS <- DA14531 RTS) */
+#define BLE_UART_RST_PIN            (BSP_IO_PORT_04_PIN_07) /* PMOD2 Pin 8 (Reset, keep high-Z input) */
+#define BLE_UART_TX_PIN_CFG         ((uint32_t) IOPORT_CFG_DRIVE_MID | (uint32_t) IOPORT_CFG_PERIPHERAL_PIN | \
+                                     (uint32_t) IOPORT_PERIPHERAL_SCI0_2_4_6_8)
+#define BLE_UART_RX_PIN_CFG         ((uint32_t) IOPORT_CFG_PULLUP_ENABLE | (uint32_t) IOPORT_CFG_PERIPHERAL_PIN | \
+                                     (uint32_t) IOPORT_PERIPHERAL_SCI0_2_4_6_8)
+#define BLE_DEVICE_NAME             "moto123"
+#define BLE_STREAM_DIVIDER          (5U)    /* Send BLE packet every 5 * 20 ms = 100 ms (10 Hz) */
 
 /* MPU-6050 7-bit I2C addresses */
 #define MPU6050_I2C_ADDR_AD0_LOW    (0x68U)
@@ -139,7 +154,7 @@ typedef struct st_mpu6050_dev
     const char                     * p_pins_label;
     const i2c_master_instance_t    * p_i2c;
     volatile i2c_master_event_t    * p_event;
-    bool                             needs_pinmux;
+    bool                             use_sw_i2c;
     bsp_io_port_pin_t                scl_pin;
     bsp_io_port_pin_t                sda_pin;
     uint8_t                          i2c_addr;

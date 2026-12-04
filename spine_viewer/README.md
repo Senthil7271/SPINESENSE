@@ -6,9 +6,10 @@ Ported from the ESP32/TCA9548A architecture to the **Renesas BGK-RA6E2** board w
 
 | Sensor / Actuator | Spine Location | Header Pin # | BGK-RA6E2 Label / Port | Peripheral | Joint Anchor |
 |---|---|---|---|---|---|
-| **MPU1** | Lower Lumbar / Pelvis | **Pin 32 / Pin 31** | `D15` (`P100` SCL0) / `D14` (`P101` SDA0) | `SCI0` | Joint 5 (`L5`) |
-| **MPU2** | Mid-Thoracic | **Pin 15 / Pin 16** | `D0` (`P410` SCL0) / `D1` (`P411` SDA0) | `SCI0` (pin-muxed) | Joint 15 (`T7`) |
+| **MPU1** | Lower Lumbar / Pelvis | **Pin 32 / Pin 31** | `D15` (`P100` SCL) / `D14` (`P101` SDA) | `SW-I2C` | Joint 5 (`L5`) |
+| **MPU2** | Mid-Thoracic | **Pin 17 / Pin 18** | `D2` (`P105` SCL) / `D3` (`P408` SDA) | `SW-I2C` | Joint 15 (`T7`) |
 | **MPU3** | Upper Thoracic / C7 | **Pin 27 / Pin 26** | `D12` (`P110` SCL9) / `D11` (`P109` SDA9) | `SCI9` | Joint 22 (`C7`) |
+| **DA14531 BLE** (`moto123`) | Mobile Phone Stream | **`PMOD2` Header** | `P411` (`PMOD2-2 TXD0`) / `P410` (`PMOD2-3 RXD0`) | `SCI0 UART` | Streams `$SP,...` to Android PWA |
 | **SG90 Servo Motor** | Slouch Alert Actuator | **Pin 25** | `D10` (`P301` 50 Hz PWM) + `LED2` (`P112` mirror) | `IOPORT + DWT` | `600 µs` (`0°`) idle → repeated `600↔2400 µs` (`~0°↔180°`) after >10s slouch |
 
 All 3 sensors can keep `AD0 = LOW` (`0x68`), and `0x69` / `WHO_AM_I = 0x68, 0x70, 0x71` are auto-detected.

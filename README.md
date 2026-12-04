@@ -8,17 +8,20 @@ Real-time **50 Hz**, **29-joint 3D spine posture monitor** powered by a **Renesa
 
 All 3 MPU modules can leave **`AD0` → `GND` (or unconnected, `0x68`)**.
 
-### 1. Sensor & Servo Signal Connections (Right Header)
+### 1. Sensor, Servo & DA14531 BLE Connections
 
-| Device | Spine Position | Wire / Pin | BGK-RA6E2 Header Pin | Arduino Label | MCU Port |
+| Device | Spine Position | Wire / Pin | BGK-RA6E2 Header / Pin | Arduino / Pmod Label | MCU Port |
 |---|---|---|---|---|---|
-| **MPU1** | Lower Lumbar (`L5`) | `SCL` | **Pin 32** | **`D15`** | `P100` (`SCL0`) |
-| **MPU1** | Lower Lumbar (`L5`) | `SDA` | **Pin 31** | **`D14`** | `P101` (`SDA0`) |
-| **MPU2** | Mid Thoracic (`T7`) | `SCL` | **Pin 15** | **`D0`** | `P410` (`SCL0`) |
-| **MPU2** | Mid Thoracic (`T7`) | `SDA` | **Pin 16** | **`D1`** | `P411` (`SDA0`) |
-| **MPU3** | Upper Cervical (`C7`) | `SCL` | **Pin 27** | **`D12`** | `P110` (`SCL9`) |
-| **MPU3** | Upper Cervical (`C7`) | `SDA` | **Pin 26** | **`D11`** | `P109` (`SDA9`) |
-| **SG90 Servo** | Slouch Alert Motor | **Orange / Yellow** *(PWM)* | **Pin 25** | **`D10`** | `P301` (`50 Hz PWM`) |
+| **MPU1** | Lower Lumbar (`L5`) | `SCL` | **Right Header, Pin 32** | **`D15`** | `P100` (`SW-I2C`) |
+| **MPU1** | Lower Lumbar (`L5`) | `SDA` | **Right Header, Pin 31** | **`D14`** | `P101` (`SW-I2C`) |
+| **MPU2** | Mid Thoracic (`T7`) | `SCL` | **Right Header, Pin 17** | **`D2`** *(moved off `D0`)* | `P105` (`SW-I2C`) |
+| **MPU2** | Mid Thoracic (`T7`) | `SDA` | **Right Header, Pin 18** | **`D3`** *(moved off `D1`)* | `P408` (`SW-I2C`) |
+| **MPU3** | Upper Cervical (`C7`) | `SCL` | **Right Header, Pin 27** | **`D12`** | `P110` (`SCI9 SCL9`) |
+| **MPU3** | Upper Cervical (`C7`) | `SDA` | **Right Header, Pin 26** | **`D11`** | `P109` (`SCI9 SDA9`) |
+| **SG90 Servo** | Slouch Alert Motor | **Orange / Yellow** *(PWM)* | **Right Header, Pin 25** | **`D10`** | `P301` (`50 Hz PWM`) |
+| **DA14531 BLE** (`moto123`) | Wireless Phone Link | Plugged directly into **`PMOD2`** | **`PMOD2` Connector** | `PMOD2-2 TXD` / `PMOD2-3 RXD` | `P411` (`TXD0`) / `P410` (`RXD0`) on `SCI0 UART` |
+
+*(Why `MPU2` moved from `D0`/`D1` to `D2`/`D3`: on BGK-RA6E2, `PMOD2` shares MCU pins `P410`/`P411` with `D0`/`D1`, so freeing `D0`/`D1` lets `DA14531` on `PMOD2` use dedicated Hardware `SCI0` UART.)*
 
 ### 2. Power & Ground Connections (Left Power Header & Right Header)
 
@@ -61,6 +64,18 @@ It automatically:
 2. Click **Calibrate Neutral** in http://localhost:8080/viewer.html.
 3. Stationary **ZUPT + gyro bias estimation** keeps the 3D spine steady with zero drift when still.
 4. If any sensor (`MPU1`, `MPU2`, or `MPU3`) tilts **`>= 20°`** continuously for **10 seconds**, `LED2` turns **ON** and the **SG90 servo** (`D10` / `P301`) sweeps repeatedly **`~0° ↔ 180°`** (`600 µs ↔ 2400 µs`, every `0.4 s`) until you return upright (`< 15°` for `1.2 s`) or click **Calibrate Neutral**.
+
+---
+
+## Mobile Application (`mobile_app/`, BLE Device Name: `moto123`)
+
+A mobile **Web Bluetooth PWA** ([mobile_app/index.html](mobile_app/index.html)) connects wirelessly to the **DA14531 (`moto123`)** on `PMOD2`:
+- **Auto-Connect & Standalone Power-On:** Once flashed once via `flash_and_run.bat`, powering the BGK-RA6E2 (via USB or battery bank — no PC needed!) configures DA14531 on `PMOD2` as **`moto123`**, starts advertising, and streams `$SP,...` posture telemetry at `10 Hz`.
+- **On-Phone Persistent Storage:** Saves all incoming posture angles, slouch duration, and servo alerts into **IndexedDB** on the phone (`Export CSV` downloads a timestamped log).
+- **How to Open on Android Chrome:**
+  1. Enable **GitHub Pages** (`Settings → Pages → Branch: main / root`) on `https://github.com/Senthil7271/SPINESENSE` and open **`https://senthil7271.github.io/SPINESENSE/mobile_app/`** in **Chrome on Android** *(or port-forward via `adb reverse tcp:8080 tcp:8080` and open `http://localhost:8080/`)*.
+  2. Tap **Connect moto123** once to grant BLE permission — with **Auto-connect when board powers on** checked, re-powering the board reconnects automatically.
+  3. Tap **Calibrate Upright** to zero all 3 MPUs wirelessly over BLE.
 
 ---
 

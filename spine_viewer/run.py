@@ -20,6 +20,16 @@ from sources import RttSource, SerialSource, SimSource
 
 
 class _QuietHandler(http.server.SimpleHTTPRequestHandler):
+    def translate_path(self, path: str) -> str:
+        clean = path.split("?", 1)[0].split("#", 1)[0]
+        if clean.startswith("/mobile_app"):
+            rel = clean[len("/mobile_app"):].lstrip("/") or "index.html"
+            mobile_root = (Path(self.directory).parent / "mobile_app").resolve()
+            candidate = (mobile_root / rel).resolve()
+            if candidate == mobile_root or mobile_root in candidate.parents:
+                return str(candidate)
+        return super().translate_path(path)
+
     def end_headers(self) -> None:
         self.send_header("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0")
         self.send_header("Pragma", "no-cache")

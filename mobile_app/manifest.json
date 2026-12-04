@@ -1,0 +1,16 @@
+{
+  "name": "SpineSense BLE Monitor",
+  "short_name": "SpineSense",
+  "description": "Continuous 3-MPU spine posture monitoring & storage over DA14531 BLE (moto123)",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#0b101b",
+  "theme_color": "#131b2e",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'><rect width='192' height='192' rx='36' fill='%23131b2e'/><circle cx='96' cy='46' r='16' fill='%2338bdf8'/><circle cx='96' cy='96' r='18' fill='%2322c55e'/><circle cx='96' cy='146' r='20' fill='%2338bdf8'/></svg>",
+      "sizes": "192x192",
+      "type": "image/svg+xml"
+    }
+  ]
+}
