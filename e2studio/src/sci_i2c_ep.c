@@ -382,6 +382,7 @@ static bool sw_i2c_write_byte(const mpu6050_dev_t * p_dev, uint8_t byte)
         sw_i2c_scl(p_dev, true);
         dwt_delay_us(SW_I2C_HALF_BIT_US);
         sw_i2c_scl(p_dev, false);
+        dwt_delay_us(SW_I2C_HALF_BIT_US);
         byte = (uint8_t)(byte << 1U);
     }
     sw_i2c_sda(p_dev, true);
@@ -410,6 +411,7 @@ static uint8_t sw_i2c_read_byte(const mpu6050_dev_t * p_dev, bool send_ack)
             val |= 0x01U;
         }
         sw_i2c_scl(p_dev, false);
+        dwt_delay_us(SW_I2C_HALF_BIT_US);
     }
     sw_i2c_sda(p_dev, !send_ack);
     dwt_delay_us(SW_I2C_HALF_BIT_US);

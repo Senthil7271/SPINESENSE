@@ -27,7 +27,7 @@
                                      (uint32_t) IOPORT_CFG_PERIPHERAL_PIN | (uint32_t) IOPORT_PERIPHERAL_SCI1_3_5_7_9)
 #define SW_I2C_PIN_HIGH_CFG         ((uint32_t) IOPORT_CFG_PULLUP_ENABLE | (uint32_t) IOPORT_CFG_PORT_DIRECTION_INPUT)
 #define SW_I2C_PIN_LOW_CFG          ((uint32_t) IOPORT_CFG_PORT_DIRECTION_OUTPUT | (uint32_t) IOPORT_CFG_PORT_OUTPUT_LOW)
-#define SW_I2C_HALF_BIT_US          (5U)
+#define SW_I2C_HALF_BIT_US          (8U)
 #define BUS_SWITCH_SETTLE_US        (20U)
 
 /* DA14531 BLE UART configuration on PMOD2 (SCI0) */
